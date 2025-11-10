@@ -1,0 +1,200 @@
+version: "3.8"
+
+services:
+  # ---------- MongoDB instances (single-node replica sets) ----------
+  mongodb-driver:
+    image: mongo:6.0
+    container_name: mongodb-driver
+    command: [ "mongod", "--replSet", "rs_driver", "--bind_ip_all" ]
+    volumes:
+      - mongodb_driver_data:/data/db
+    networks:
+      - ride-sharing-network
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "mongosh", "--eval", "db.adminCommand('ping')" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  mongodb-rider:
+    image: mongo:6.0
+    container_name: mongodb-rider
+    command: [ "mongod", "--replSet", "rs_rider", "--bind_ip_all" ]
+    volumes:
+      - mongodb_rider_data:/data/db
+    networks:
+      - ride-sharing-network
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "mongosh", "--eval", "db.adminCommand('ping')" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  mongodb-trip:
+    image: mongo:6.0
+    container_name: mongodb-trip
+    command: [ "mongod", "--replSet", "rs_trip", "--bind_ip_all" ]
+    volumes:
+      - mongodb_trip_data:/data/db
+    networks:
+      - ride-sharing-network
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "mongosh", "--eval", "db.adminCommand('ping')" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  mongodb-payment:
+    image: mongo:6.0
+    container_name: mongodb-payment
+    command: [ "mongod", "--replSet", "rs_payment", "--bind_ip_all" ]
+    volumes:
+      - mongodb_payment_data:/data/db
+    networks:
+      - ride-sharing-network
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "mongosh", "--eval", "db.adminCommand('ping')" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ---------- Node services ----------
+  rider-service:
+    build: ./rider-service
+    container_name: rider-service
+    ports:
+      - "3001:3001"
+    environment:
+      - MONGO_URL=${MONGO_URL:-mongodb://mongodb-rider:27017}
+      - DB_NAME=rider_db
+      - PORT=3001
+    depends_on:
+      - mongodb-rider
+    networks:
+      - ride-sharing-network
+    restart: unless-stopped
+
+  driver-service:
+    build: ./driver-service
+    container_name: driver-service
+    ports:
+      - "3002:3002"
+    environment:
+      - MONGO_URL=${MONGO_URL:-mongodb://mongodb-driver:27017}
+      - DB_NAME=driver_db
+      - PORT=3002
+    depends_on:
+      - mongodb-driver
+    networks:
+      - ride-sharing-network
+    restart: unless-stopped
+
+  trip-service:
+    build: ./trip-service
+    container_name: trip-service
+    ports:
+      - "3003:3003"
+    environment:
+      - MONGO_URL=${MONGO_URL:-mongodb://mongodb-trip:27017}
+      - DB_NAME=trip_db
+      - PORT=3003
+    depends_on:
+      - mongodb-trip
+    networks:
+      - ride-sharing-network
+    restart: unless-stopped
+
+  payment-service:
+    build: ./payment-service
+    container_name: payment-service
+    ports:
+      - "3004:3004"
+    environment:
+      - MONGO_URL=${MONGO_URL:-mongodb://mongodb-payment:27017}
+      - DB_NAME=payment_db
+      - PORT=3004
+    depends_on:
+      - mongodb-payment
+    networks:
+      - ride-sharing-network
+    restart: unless-stopped
+
+  # ---------- Mongo Express (web UI) ----------
+  mongo-express-driver:
+    image: mongo-express
+    container_name: mongo-express-driver
+    ports:
+      - "8082:8081"
+    environment:
+      ME_CONFIG_MONGODB_SERVER: mongodb-driver
+      ME_CONFIG_MONGODB_PORT: "27017"
+      ME_CONFIG_MONGODB_ENABLE_ADMIN: "true"
+      ME_CONFIG_BASICAUTH_USERNAME: "admin"
+      ME_CONFIG_BASICAUTH_PASSWORD: "password"
+    networks:
+      - ride-sharing-network
+    restart: unless-stopped
+
+  mongo-express-rider:
+    image: mongo-express
+    container_name: mongo-express-rider
+    ports:
+      - "8081:8081"
+    environment:
+      ME_CONFIG_MONGODB_SERVER: mongodb-rider
+      ME_CONFIG_MONGODB_PORT: "27017"
+      ME_CONFIG_MONGODB_ENABLE_ADMIN: "true"
+      ME_CONFIG_BASICAUTH_USERNAME: "admin"
+      ME_CONFIG_BASICAUTH_PASSWORD: "password"
+    networks:
+      - ride-sharing-network
+    restart: unless-stopped
+
+  mongo-express-trip:
+    image: mongo-express
+    container_name: mongo-express-trip
+    ports:
+      - "8083:8081"
+    environment:
+      ME_CONFIG_MONGODB_SERVER: mongodb-trip
+      ME_CONFIG_MONGODB_PORT: "27017"
+      ME_CONFIG_MONGODB_ENABLE_ADMIN: "true"
+      ME_CONFIG_BASICAUTH_USERNAME: "admin"
+      ME_CONFIG_BASICAUTH_PASSWORD: "password"
+    networks:
+      - ride-sharing-network
+    restart: unless-stopped
+
+  mongo-express-payment:
+    image: mongo-express
+    container_name: mongo-express-payment
+    ports:
+      - "8084:8081"
+    environment:
+      ME_CONFIG_MONGODB_SERVER: mongodb-payment
+      ME_CONFIG_MONGODB_PORT: "27017"
+      ME_CONFIG_MONGODB_ENABLE_ADMIN: "true"
+      ME_CONFIG_BASICAUTH_USERNAME: "admin"
+      ME_CONFIG_BASICAUTH_PASSWORD: "password"
+    networks:
+      - ride-sharing-network
+    restart: unless-stopped
+
+volumes:
+  mongodb_driver_data:
+  mongodb_rider_data:
+  mongodb_trip_data:
+  mongodb_payment_data:
+
+
+networks:
+  ride-sharing-network:
+    driver: bridge

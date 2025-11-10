@@ -1,0 +1,22 @@
+$yaml = @"
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: monitoring-grafana-config-datasources
+  namespace: monitoring
+data:
+  loki-datasource.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: Loki
+        type: loki
+        uid: loki
+        access: proxy
+        url: http://loki.logging.svc.cluster.local:3100
+        version: 1
+        editable: true
+        jsonData:
+          maxLines: 1000
+"@
+$yaml | kubectl apply -f -
+kubectl -n monitoring rollout restart deployment/monitoring-grafana
